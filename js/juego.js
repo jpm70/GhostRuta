@@ -170,7 +170,7 @@
       var goma = dif > L * 0.2 ? 0.9 : dif < -L * 0.2 ? 1.07 : 1;
       var objetivo = VMAX * c.fac * goma * (1 - Math.min(0.25, Math.abs(seg.curva) * 0.035));
       if (fase === 'cuenta') { objetivo = 0; }
-      c.v += (objetivo - c.v) * (c.v < objetivo ? 0.012 : 0.05);
+      c.v += (objetivo - c.v) * (c.v < objetivo ? 0.007 : 0.05);
       // cambio de carril de vez en cuando y esquivar lo que hay delante
       if (--c.cambio <= 0) { c.carril = [-0.55, 0, 0.55][Math.floor(Math.random() * 3)]; c.cambio = 180 + Math.random() * 240; }
       var meta = c.carril;
