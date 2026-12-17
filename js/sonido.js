@@ -1,0 +1,180 @@
+/* GhostRuta · sonido.js — motor del coche, efectos y música chiptune originales con Web Audio (sin ficheros).
+ * Un Fantasma en el Sistema · https://unfantasmaenelsistema.com
+ */
+(function () {
+  'use strict';
+  var GR = window.GR = window.GR || {};
+  var CLAVE_MUDO = 'ghostruta_mudo';
+  var ac = null, maestro = null, musica = null, efectos = null, ruido = null, motor = null;
+  var mudo = false;
+  try { mudo = localStorage.getItem(CLAVE_MUDO) === '1'; } catch (e) {}
+
+  function init() {
+    if (ac) { return true; }
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) { return false; }
+    try { ac = new C(); } catch (e) { return false; }
+    maestro = ac.createGain(); maestro.gain.value = mudo ? 0 : 0.55; maestro.connect(ac.destination);
+    musica = ac.createGain(); musica.gain.value = 0.26; musica.connect(maestro);
+    efectos = ac.createGain(); efectos.gain.value = 0.6; efectos.connect(maestro);
+    var n = Math.floor(ac.sampleRate * 0.8), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) { d[i] = Math.random() * 2 - 1; }
+    ruido = buf;
+    return true;
+  }
+  function desbloquea() { if (init() && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} } }
+  function activo() { return !!ac && ac.state === 'running'; }
+
+  var BASE = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  function frec(n) {
+    var m = /^([A-G])([#b]?)(-?\d)$/.exec(n);
+    if (!m) { return 440; }
+    var s = BASE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (parseInt(m[3], 10) - 4) * 12;
+    return 440 * Math.pow(2, s / 12);
+  }
+  function nota(dest, tipo, f, t, dur, vol, f2) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = tipo; o.frequency.setValueAtTime(f, t);
+    if (f2) { o.frequency.exponentialRampToValueAtTime(f2, t + dur); }
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  function golpe(dest, t, dur, vol, corte, tipo) {
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = ruido; f.type = tipo || 'lowpass'; f.frequency.value = corte || 2000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(dest);
+    s.start(t); s.stop(t + dur + 0.02);
+  }
+
+  var SFX = {
+    cuenta: function (t) { nota(efectos, 'square', 440, t, 0.25, 0.25); },
+    ya: function (t) { nota(efectos, 'square', 880, t, 0.6, 0.3); },
+    choque: function (t) { golpe(efectos, t, 0.5, 0.6, 900); nota(efectos, 'sawtooth', 180, t, 0.4, 0.2, 40); },
+    roce: function (t) { golpe(efectos, t, 0.15, 0.25, 3000, 'bandpass'); },
+    turbo: function (t) { golpe(efectos, t, 0.8, 0.35, 1500, 'bandpass'); nota(efectos, 'sawtooth', 200, t, 0.8, 0.15, 900); },
+    vuelta: function (t) { ['C6', 'E6', 'G6'].forEach(function (n, i) { nota(efectos, 'square', frec(n), t + i * 0.08, 0.14, 0.2); }); },
+    menu: function (t) { nota(efectos, 'square', 880, t, 0.05, 0.12); },
+    ok: function (t) { nota(efectos, 'square', 660, t, 0.06, 0.16); nota(efectos, 'square', 990, t + 0.06, 0.09, 0.16); },
+    no: function (t) { nota(efectos, 'square', 200, t, 0.15, 0.18, 150); }
+  };
+  function sfx(n) { if (activo() && SFX[n]) { SFX[n](ac.currentTime); } }
+
+  /* ---------- motor: dos osciladores continuos que suben con la velocidad ---------- */
+  function motorInicia() {
+    if (!activo() || motor) { return; }
+    var o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0;
+    o1.connect(f); o2.connect(f); f.connect(g); g.connect(efectos);
+    o1.start(); o2.start();
+    motor = { o1: o1, o2: o2, f: f, g: g };
+  }
+  function motorAjusta(v, gas) {   // v: 0..1.3
+    if (!motor) { motorInicia(); if (!motor) { return; } }
+    var t = ac.currentTime, marcha = v < 0.35 ? v / 0.35 : v < 0.7 ? (v - 0.35) / 0.35 : (v - 0.7) / 0.6;
+    var f = 45 + marcha * 70 + v * 40;
+    motor.o1.frequency.setTargetAtTime(f, t, 0.05); motor.o2.frequency.setTargetAtTime(f * 0.501, t, 0.05);
+    motor.f.frequency.setTargetAtTime(400 + v * 900 + (gas ? 300 : 0), t, 0.05);
+    motor.g.gain.setTargetAtTime(0.05 + (gas ? 0.04 : 0) + v * 0.04, t, 0.08);
+  }
+  function motorPara() {
+    if (!motor) { return; }
+    var m = motor; motor = null;
+    try { m.g.gain.setTargetAtTime(0, ac.currentTime, 0.05); setTimeout(function () { m.o1.stop(); m.o2.stop(); }, 300); } catch (e) {}
+  }
+
+  /* ---------- música (corcheas; «-» alarga la nota anterior, «.» silencio) ---------- */
+  var CANCIONES = {
+    menu: { bpm: 112, canales: [
+      { tipo: 'square', vol: 0.09, notas: 'G4 - B4 D5 G5 - F#5 D5  E5 - - C5 E5 - D5 C5  B4 - D5 G5 B5 - A5 G5  F#5 - - D5 A5 - - -' },
+      { tipo: 'triangle', vol: 0.26, notas: 'G2 . G3 . G2 . G3 .  C3 . C4 . C3 . C4 .  G2 . G3 . E2 . E3 .  D3 . D4 . D3 . F#3 .' },
+      { tipo: 'ruido', notas: 'k . x . k . x x' }
+    ] },
+    costa: { bpm: 144, canales: [
+      { tipo: 'square', vol: 0.09, notas:
+        'C5 - E5 G5 - E5 A5 G5  F5 - A5 C6 - A5 G5 -  E5 - G5 C6 - B5 A5 G5  D5 - - - G5 - - - ' +
+        'C5 - E5 G5 - E5 A5 G5  F5 - A5 C6 - D6 E6 -  D6 C6 B5 A5 G5 - E5 F5  G5 - - - C6 - - .' },
+      { tipo: 'triangle', vol: 0.26, notas:
+        'C3 C3 G2 C3 E3 C3 G2 C3  F2 F2 C3 F2 A2 F2 C3 F2  A2 A2 E3 A2 C3 A2 E3 A2  G2 G2 D3 G2 B2 G2 D3 G2 ' +
+        'C3 C3 G2 C3 E3 C3 G2 C3  F2 F2 C3 F2 A2 F2 C3 F2  G2 G2 D3 G2 B2 G2 D3 G2  C3 G2 C3 E3 G3 E3 C3 G2' },
+      { tipo: 'ruido', notas: 'k . x k . k x .' }
+    ] },
+    sierra: { bpm: 152, canales: [
+      { tipo: 'square', vol: 0.09, notas:
+        'A4 . A4 C5 E5 . D5 C5  B4 . G4 B4 D5 - - .  C5 . C5 E5 A5 . G5 E5  F5 - E5 - D5 - . . ' +
+        'A4 . A4 C5 E5 . D5 C5  B4 . G4 B4 D5 . E5 F5  E5 . D5 C5 B4 . C5 D5  E5 - - - E4 - . .' },
+      { tipo: 'triangle', vol: 0.27, notas:
+        'A2 A3 A2 A3 A2 A3 A2 A3  G2 G3 G2 G3 G2 G3 G2 G3  F2 F3 F2 F3 F2 F3 F2 F3  D2 D3 D2 D3 E2 E3 E2 E3 ' +
+        'A2 A3 A2 A3 A2 A3 A2 A3  G2 G3 G2 G3 G2 G3 G2 G3  F2 F3 F2 F3 D2 D3 D2 D3  E2 E3 E2 E3 E2 E3 G#2 B2' },
+      { tipo: 'ruido', notas: 'k x k x k k x k' }
+    ] },
+    ciudad: { bpm: 128, canales: [
+      { tipo: 'square', vol: 0.08, notas:
+        'D5 - - F5 - - A5 -  G5 - F5 - E5 - D5 -  C5 - - E5 - - G5 -  F5 - E5 - D5 - C5 - ' +
+        'D5 - - F5 - - A5 -  C6 - Bb5 - A5 - G5 -  F5 - G5 - A5 - E5 -  D5 - - - - - . .' },
+      { tipo: 'triangle', vol: 0.28, notas:
+        'D2 . D2 D3 . D2 C3 D3  D2 . D2 D3 . D2 C3 D3  C2 . C2 C3 . C2 Bb2 C3  C2 . C2 C3 . C2 Bb2 C3 ' +
+        'Bb1 . Bb1 Bb2 . Bb1 A2 Bb2  A1 . A1 A2 . A1 G2 A2  Bb1 . Bb1 Bb2 . A1 A2 A1  D2 . D2 D3 . D2 A2 D3' },
+      { tipo: 'ruido', notas: 'k . x . . k x .' }
+    ] },
+    datos: { bpm: 164, canales: [
+      { tipo: 'square', vol: 0.08, notas:
+        'E5 E5 . B5 . E5 A5 .  G5 . F#5 . E5 . D5 .  E5 E5 . B5 . E5 C6 .  B5 . A5 . G5 . F#5 . ' +
+        'G5 G5 . D6 . G5 C6 .  B5 . A5 . G5 . F#5 .  E5 . G5 . B5 . E6 .  D#6 - - - B5 - - .' },
+      { tipo: 'triangle', vol: 0.27, notas:
+        'E2 E2 E3 E2 E2 E3 E2 E3  E2 E2 E3 E2 D2 D3 D2 D3  C2 C2 C3 C2 C2 C3 C2 C3  D2 D2 D3 D2 B1 B2 B1 B2 ' +
+        'G2 G2 G3 G2 G2 G3 G2 G3  C2 C2 C3 C2 C2 C3 C2 C3  A1 A1 A2 A1 A1 A2 A1 A2  B1 B1 B2 B1 B1 B2 D#2 F#2' },
+      { tipo: 'ruido', notas: 'k x k x k x k x' }
+    ] },
+    podio: { bpm: 200, unaVez: true, canales: [
+      { tipo: 'square', vol: 0.14, notas: 'G4 C5 E5 G5 - E5 G5 - C6 - - - . . . .' },
+      { tipo: 'triangle', vol: 0.28, notas: 'C3 . . G2 C3 - - - C3 - - - . . . .' }
+    ] }
+  };
+  var actual = null, temporizador = null, proxima = 0;
+  function trocea(s) { return s.trim().split(/\s+/); }
+  function toca(nombre) {
+    if (actual && actual.nombre === nombre) { return; }
+    para();
+    var c = CANCIONES[nombre]; if (!c) { return; }
+    var largo = 0;
+    actual = { nombre: nombre, c: c, paso: 0, canales: c.canales.map(function (ch) { var n = trocea(ch.notas); largo = Math.max(largo, n.length); return { tipo: ch.tipo, vol: ch.vol, notas: n }; }) };
+    actual.largo = largo;
+    proxima = 0;
+    temporizador = setInterval(programa, 25);
+  }
+  function para() { if (temporizador) { clearInterval(temporizador); } temporizador = null; actual = null; }
+  function programa() {
+    if (!actual || !activo()) { proxima = 0; return; }
+    var c = actual.c, dur = 60 / c.bpm / 2;
+    if (proxima < ac.currentTime) { proxima = ac.currentTime + 0.05; }
+    while (proxima < ac.currentTime + 0.15) {
+      var paso = actual.paso;
+      actual.canales.forEach(function (ch) {
+        var n = ch.notas[paso % ch.notas.length];
+        if (n === '.' || n === '-') { return; }
+        if (ch.tipo === 'ruido') {
+          if (n === 'k') { nota(musica, 'sine', 150, proxima, 0.12, 0.5, 40); }
+          else if (n === 'x') { golpe(musica, proxima, 0.04, 0.12, 7000, 'highpass'); }
+          return;
+        }
+        var k = 1; while (k < 16 && ch.notas[(paso + k) % ch.notas.length] === '-') { k++; }
+        nota(musica, ch.tipo, frec(n), proxima, dur * k * 0.92, ch.vol);
+      });
+      actual.paso++;
+      proxima += dur;
+      if (c.unaVez && actual.paso >= actual.largo) { para(); return; }
+    }
+  }
+  function ponMudo(v) {
+    mudo = v;
+    try { localStorage.setItem(CLAVE_MUDO, v ? '1' : '0'); } catch (e) {}
+    if (maestro) { maestro.gain.value = v ? 0 : 0.55; }
+  }
+
+  GR.Sonido = { desbloquea: desbloquea, activo: activo, sfx: sfx, toca: toca, para: para, mudo: function () { return mudo; }, ponMudo: ponMudo,
+    motor: { ajusta: motorAjusta, para: motorPara } };
+})();
