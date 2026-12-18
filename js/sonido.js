@@ -59,6 +59,9 @@
     vuelta: function (t) { ['C6', 'E6', 'G6'].forEach(function (n, i) { nota(efectos, 'square', frec(n), t + i * 0.08, 0.14, 0.2); }); },
     menu: function (t) { nota(efectos, 'square', 880, t, 0.05, 0.12); },
     ok: function (t) { nota(efectos, 'square', 660, t, 0.06, 0.16); nota(efectos, 'square', 990, t + 0.06, 0.09, 0.16); },
+    trueno: function (t) { golpe(efectos, t, 1.6, 0.7, 260); golpe(efectos, t + 0.15, 1.2, 0.4, 600); },
+    adelanta: function (t) { nota(efectos, 'square', 784, t, 0.06, 0.12); nota(efectos, 'square', 1046, t + 0.05, 0.08, 0.12); },
+    campeon: function (t) { ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'].forEach(function (n, i) { nota(efectos, 'square', frec(n), t + i * 0.11, 0.2, 0.18); }); },
     no: function (t) { nota(efectos, 'square', 200, t, 0.15, 0.18, 150); }
   };
   function sfx(n) { if (activo() && SFX[n]) { SFX[n](ac.currentTime); } }
@@ -128,6 +131,51 @@
         'E2 E2 E3 E2 E2 E3 E2 E3  E2 E2 E3 E2 D2 D3 D2 D3  C2 C2 C3 C2 C2 C3 C2 C3  D2 D2 D3 D2 B1 B2 B1 B2 ' +
         'G2 G2 G3 G2 G2 G3 G2 G3  C2 C2 C3 C2 C2 C3 C2 C3  A1 A1 A2 A1 A1 A2 A1 A2  B1 B1 B2 B1 B1 B2 D#2 F#2' },
       { tipo: 'ruido', notas: 'k x k x k x k x' }
+    ] },
+    bosque: { bpm: 136, canales: [
+      { tipo: 'square', vol: 0.08, notas:
+        'D5 - F5 - A5 - G5 F5  E5 - - C5 E5 - D5 -  D5 - F5 - A5 - C6 -  Bb5 - A5 - G5 - - - ' +
+        'F5 - A5 - D6 - C6 Bb5  A5 - - F5 A5 - G5 -  F5 - E5 - D5 - C#5 -  D5 - - - - - . .' },
+      { tipo: 'triangle', vol: 0.27, notas:
+        'D2 D3 A2 D3 D2 D3 A2 D3  C2 C3 G2 C3 C2 C3 G2 C3  Bb1 Bb2 F2 Bb2 Bb1 Bb2 F2 Bb2  G1 G2 D2 G2 A1 A2 E2 A2 ' +
+        'D2 D3 A2 D3 D2 D3 A2 D3  F2 F3 C3 F3 F2 F3 C3 F3  G2 G3 D3 G3 A1 A2 E2 A2  D2 A2 D3 A2 D2 . . .' },
+      { tipo: 'ruido', notas: 'k . x . k k x .' }
+    ] },
+    desierto: { bpm: 140, canales: [
+      { tipo: 'square', vol: 0.08, notas:
+        'E5 F5 G#5 - A5 - G#5 F5  E5 - - - B4 - - -  E5 F5 G#5 - B5 - A5 G#5  F5 - E5 - F5 - - - ' +
+        'A5 - G#5 - F5 - E5 -  F5 - E5 - D5 - C5 -  B4 C5 D5 - E5 - F5 -  E5 - - - - - . .' },
+      { tipo: 'triangle', vol: 0.27, notas:
+        'E2 . E2 E3 . E2 F2 E2  E2 . E2 E3 . E2 F2 E2  E2 . E2 E3 . E2 F2 E2  F2 . F2 F3 . F2 E2 F2 ' +
+        'D2 . D2 D3 . D2 E2 D2  C2 . C2 C3 . C2 D2 C2  B1 . B1 B2 . B1 C2 B1  E2 . E2 E3 . E2 B1 E2' },
+      { tipo: 'ruido', notas: 'k . . x k . x x' }
+    ] },
+    hielo: { bpm: 124, canales: [
+      { tipo: 'square', vol: 0.07, notas:
+        'E6 . B5 . G5 . E5 .  F#5 . A5 . D6 - - .  E6 . B5 . G5 . B5 .  C6 - B5 - A5 - - . ' +
+        'G5 . B5 . E6 . G6 .  F#6 - E6 - D6 - - .  C6 . B5 . A5 . F#5 .  G5 - - - E5 - - .' },
+      { tipo: 'triangle', vol: 0.26, notas:
+        'E2 . B2 . E3 . B2 .  D2 . A2 . D3 . A2 .  C2 . G2 . C3 . G2 .  A1 . E2 . A2 . B2 . ' +
+        'E2 . B2 . E3 . B2 .  B1 . F#2 . B2 . F#2 .  C2 . G2 . A1 . E2 .  E2 . B1 . E2 . . .' },
+      { tipo: 'ruido', notas: 'k . x . . . x .' }
+    ] },
+    volcan: { bpm: 160, canales: [
+      { tipo: 'square', vol: 0.08, notas:
+        'A4 A4 C5 A4 D#5 D5 C5 A4  G4 G4 A4 C5 A4 - - .  A4 A4 C5 A4 E5 D#5 D5 C5  D5 - C5 - A4 - - . ' +
+        'F5 - E5 - D#5 - D5 -  C5 - A4 - C5 - D5 -  D#5 - E5 - G5 - E5 -  A5 - - - A4 - . .' },
+      { tipo: 'triangle', vol: 0.28, notas:
+        'A1 A1 A2 A1 A1 A2 A1 A2  F1 F1 F2 F1 G1 G1 G2 G1  A1 A1 A2 A1 A1 A2 A1 A2  F1 F2 G1 G2 A1 A2 A1 A2 ' +
+        'D2 D2 D3 D2 D2 D3 D2 D3  F1 F1 F2 F1 F1 F2 F1 F2  C2 C2 C3 C2 D2 D2 D3 D2  E2 E2 E3 E2 E2 E3 G#2 E2' },
+      { tipo: 'ruido', notas: 'k x k k x k x x' }
+    ] },
+    neon: { bpm: 118, canales: [
+      { tipo: 'square', vol: 0.07, notas:
+        'C5 - Eb5 - G5 - Bb5 -  Ab5 - - G5 - - Eb5 -  F5 - Ab5 - C6 - Bb5 -  G5 - - - - - . . ' +
+        'C5 - Eb5 - G5 - C6 -  D6 - - C6 - - Bb5 -  Ab5 - G5 - F5 - Eb5 -  D5 - - - G4 - . .' },
+      { tipo: 'triangle', vol: 0.28, notas:
+        'C2 C2 C3 C2 C2 C3 C2 C3  Ab1 Ab1 Ab2 Ab1 Ab1 Ab2 Ab1 Ab2  F1 F1 F2 F1 F1 F2 F1 F2  G1 G1 G2 G1 G1 G2 B1 D2 ' +
+        'C2 C2 C3 C2 C2 C3 C2 C3  Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2  Ab1 Ab1 Ab2 Ab1 F1 F1 F2 F1  G1 G1 G2 G1 G1 G2 G1 G2' },
+      { tipo: 'ruido', notas: 'k . x . k . x k' }
     ] },
     podio: { bpm: 200, unaVez: true, canales: [
       { tipo: 'square', vol: 0.14, notas: 'G4 C5 E5 G5 - E5 G5 - C6 - - - . . . .' },
